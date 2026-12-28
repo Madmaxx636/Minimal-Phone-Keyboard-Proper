@@ -16,10 +16,28 @@ android {
 		testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 	}
 
+	// Each release has both: they are the same keyboard apart from how new versions reach it.
+	flavorDimensions += "updates"
+	productFlavors {
+		// Never goes online. New versions are installed by hand.
+		create("manual") {
+			dimension = "updates"
+		}
+		// Looks on GitHub for a newer version and installs it.
+		create("auto") {
+			dimension = "updates"
+			buildConfigField("String", "RELEASES_URL", "\"https://github.com/Madmaxx636/Minimal-Phone-Keyboard-Proper/releases\"")
+		}
+	}
+
 	buildTypes {
 		buildFeatures { buildConfig = true }
 		debug {
 			applicationIdSuffix = ".dev"
+			// To try the updater against a local server: -PreleasesUrl=http://10.0.2.2:8000/releases
+			providers.gradleProperty("releasesUrl").orNull?.let {
+				buildConfigField("String", "RELEASES_URL", "\"$it\"")
+			}
 		}
 		release {
 			isMinifyEnabled = false

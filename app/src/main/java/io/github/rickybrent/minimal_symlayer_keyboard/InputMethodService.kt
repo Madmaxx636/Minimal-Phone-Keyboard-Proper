@@ -230,6 +230,7 @@ class InputMethodService : AndroidInputMethodService() {
 		updateFromPreferences()
 		val filter = IntentFilter(Intent.ACTION_USER_UNLOCKED)
 		registerReceiver(unlockReceiver, filter)
+		Updates.onKeyboardCreated(this)
 
 		vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
 			val mgr = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
@@ -248,6 +249,7 @@ class InputMethodService : AndroidInputMethodService() {
 		pickerManager?.hide()
 		pickerManager?.destroy()
 		unregisterReceiver(unlockReceiver)
+		Updates.onKeyboardDestroyed(this)
 	}
 
 	override fun onCreateInputView(): View {
@@ -309,6 +311,7 @@ class InputMethodService : AndroidInputMethodService() {
 	override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
 		super.onStartInput(attribute, restarting)
 
+		Updates.onStartInput(this)
 		updateFromPreferences()
 		suggestionController.onStartInput(attribute)
 		setNumberMode(if (typeNumbers && attribute != null) NumberMode.forEditor(attribute.inputType, attribute.packageName) else null)
