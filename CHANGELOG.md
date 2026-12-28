@@ -14,7 +14,7 @@
 - Pinned clipboard items are no longer included in cloud backups.
 
 ### Changed
-- Removed an unused permission (`POST_NOTIFICATIONS`), unused icons and other dead code.
+- Removed unused icons and other dead code, and a notification permission the keyboard never used. Only the auto-updating version asks for it now, to tell you about updates.
 
 ## 0.95 - 2026-10-02
 
