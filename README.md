@@ -41,6 +41,7 @@ This fork builds upon the original's solid foundation with several new features 
     * To give it a head start, use `Import text to learn from` in the settings with a text file of your own writing (notes, exported chats, emails) or a book. The list of common words is derived from [FrequencyWords](https://github.com/hermitdave/FrequencyWords) by Hermit Dave (CC BY-SA 4.0), see `About` > `Third-Party Licenses`.
 * **Voice Typing**: The Mic/Period key, and the toolbar's microphone button, switch to Google voice typing when it is turned on as a keyboard (`Manage keyboards`). Otherwise the system speech dialog (from the Google app) is shown and what you say is typed in afterwards. The settings can prefer any other voice keyboard, or always use the speech dialog.
 * **Sym-Layer View**: open the emoji picker and tap its Sym button for a grid of the Sym layer, which you can tap. For the symbols that a tap of `Sym` types, see the next item.
+* **Numbers where numbers go** (`Numbers in number fields and calculators`, on by default): in number, phone and date fields and in calculator apps, the keys type their numbers without `Alt`, and no letters. `W E R`, `S D F` and `Z X C` are 1 to 9 and the Emoji/0 key is 0, along with the signs that make sense there (such as `+ - * # , ;`), with `N` giving `/` in a calculator or a date. A calculator is recognised by the name of its app, and a text field in it (a search box) types letters as usual. Holding `Sym`, and tapping it for the symbol map, work as everywhere.
 * **Map of symbols**: tap `Sym` and a map of the symbols opens, laid out like the phone with one big symbol on each key and a small letter, in the style of the BlackBerry symbol keyboard. There are two pages: numbers and punctuation, then other symbols, with the dollar sign on the key after M on both. Press a key and it types what is on it, and then `Sym` turns off. Tap `Sym` again for the next page, and the tap after the last page closes it, or tap `Alt` to turn to the other page, as the page key of a BlackBerry does. Back closes it too, and so does any key that has nothing on the page. Holding `Sym` instead is the layer of the cursor and editing keys, for as long as it is held. The map shows exactly the symbols the keys type, from the same table, and it can be turned off under `Additional characters` in the settings.
 * **Advanced Key Support for MP01**: Added support for the Minimal Phone's key layout, adding additional functionality over the factory keyboard:
     * **Three-Way Modifier Keys**: The Mic/Period and Emoji/0 keys act as multi-function modifiers:
@@ -85,7 +86,7 @@ Every setting has a description in the settings screen. The groups are:
 * **Special keys**: what the Mic/Period and Emoji/0 keys do on a tap, a long press and a hold.
 * **Emoji**, **Clipboard history** and **Voice input**.
 * **Additional characters**: the map of symbols when `Sym` is tapped, accented characters (with the accents to use, vowels only, and ligatures), and in the All languages version the Cyrillic layer and Korean input.
-* **Timing**, three times in milliseconds that decide how a key press is read. **Multipress threshold** is how soon a second press of the same key, or a hold, still counts: it is the window for the double-space period, for holding a key for its alternate character, and for the long press of Mic/Period and Emoji/0. **Modifier lock threshold** is how close together two taps on Shift or Alt must be to lock it, and for Sym the line between a tap and a hold. **Modifier long press threshold** is how long Shift or Alt can be held and still count as a tap that applies to the next key only.
+* **Timing**, three times in milliseconds that decide how a key press is read. **Multipress threshold** is how soon a second press of the same key, or a hold, still counts: it is the window for the double-space period, for holding a key for its alternate character, and for the long press of Mic/Period and Emoji/0. **Modifier lock threshold** is how soon after letting go of Shift or Alt you must press it again to lock it, and for Sym the line between a tap and a hold. **Modifier long press threshold** is how long Shift or Alt can be held and still count as a tap that applies to the next key only.
 * **Other**: reset to defaults, and About.
 
 
@@ -95,7 +96,7 @@ Every setting has a description in the settings screen. The groups are:
 * No space taken on the screen.
 * Long press for alternate characters (see list below).
 * **Keyboard Navigation**: simulate arrow keys and home/end/page up/page down keys, using the `sym` modifier - especially useful with an e-ink screen.
-* Lock modifier keys by double-tapping them, while a single tap will only have effect for the next key press.
+* Lock modifier keys by double-tapping them, while a single tap will only have effect for the next key press. A double tap locks at the start of a sentence too, and a letter typed between the two taps starts over.
 * See modifier key state in the status bar.
 * Auto-capitalization of the first letter of a sentence.
 * Two spaces after a period automatically replaced by a period and a space.
@@ -339,6 +340,7 @@ Modified in September 2026 from Minimal SymLayer Keyboard. The changes are:
 * Emoji picker: a skin tone setting, and duplicate emoji removed.
 * Clipboard history: records from when the keyboard starts, a clear button, a size limit, expiry, skipping sensitive items, and a fix for removing pinned items.
 * This All languages version keeps the original's accents for all its languages, the Cyrillic layer and Korean input (the `main` branch is limited to Spanish and French). The switches for the alt key map override and the right handed navigation cluster were removed. Support for other keyboards than the MP01 was removed. The timing settings now say in detail what each one does.
+* Numbers typed without `Alt` in number fields and calculators.
 * Tests for the new code.
 
 The original project's own history and authors are on its GitHub page, linked under [Credits](#credits).

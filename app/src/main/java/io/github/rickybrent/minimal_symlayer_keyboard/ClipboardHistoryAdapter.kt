@@ -73,6 +73,12 @@ class ClipboardHistoryAdapter(
         }
     }
 
+    /** Stop recording the clipboard, when the keyboard is going away. */
+    fun stopListening() {
+        clipboardManager?.removePrimaryClipChangedListener(clipboardListener)
+        clipboardManager = null
+    }
+
     /**
      * Load the pinned clippings once storage is available. Before the first unlock (direct boot)
      * storage is not, so this is retried until it works.
@@ -163,6 +169,9 @@ class ClipboardHistoryAdapter(
         holder.textView.text = item.text
         holder.pinIcon.setImageResource(
             if (item.isPinned) R.drawable.ic_pin_filled else R.drawable.ic_pin_outline
+        )
+        holder.pinIcon.contentDescription = context.getString(
+            if (item.isPinned) R.string.unpin_clipping else R.string.pin_clipping
         )
 
         holder.itemView.setOnClickListener {

@@ -5,15 +5,18 @@ package io.github.rickybrent.minimal_symlayer_keyboard
  *  - hold to activate, release to deactivate
  *  - press to activate until the next printing key press
  *  - double press to lock until the next press of this modifier
+ *
+ * Times are those of the key events (uptime in milliseconds), not of when the keyboard got round to them, so that a
+ * slow moment on the phone does not turn a double press into two single ones.
  */
 class Modifier {
 	/**
-	 * The maximum time of a double press needed to lock a modifier, in milliseconds.
+	 * The longest time from letting go of a tap to pressing again that still makes a double press, which locks.
 	 */
-	var lockThreshold = 250
+	var lockThreshold = 300
 
 	/**
-	 * The minimum time of a long press needed to apply the modifier until it is released, in milliseconds.
+	 * The longest a press can last and still count as a tap, which applies to the next key only, in milliseconds.
 	 */
 	var nextThreshold = 350
 
@@ -21,14 +24,20 @@ class Modifier {
 	private var lock = false
 	private var next = false
 	private var preventNext = false
-	private var lastTime: Long = 0
+	private var downTime = 0L
+	// When the last tap ended, if the next press would make a double press with it.
+	private var tapEndTime: Long? = null
+	// The press that is down now can't be the first half of a double press.
+	private var noDoubleTap = false
 
 	fun reset() {
 		held = false
 		lock = false
 		next = false
 		preventNext = false
-		lastTime = 0
+		downTime = 0
+		tapEndTime = null
+		noDoubleTap = false
 	}
 
 	fun get() : Boolean {
@@ -41,40 +50,47 @@ class Modifier {
 		return held
 	}
 
-	fun onKeyDown() {
+	/**
+	 * @param turnsOffAutoCapital The press turns off an automatic capital. It does not also apply to the next key,
+	 * but it still counts as the first half of a double press.
+	 */
+	fun onKeyDown(time: Long, turnsOffAutoCapital: Boolean = false) {
 		held = true
-
-		val t = System.currentTimeMillis()
-		if(t - lastTime < lockThreshold) {
+		downTime = time
+		val secondTap = tapEndTime?.let { time - it < lockThreshold } == true
+		tapEndTime = null
+		if (secondTap) {
 			lock = !lock
 			preventNext = true
+			noDoubleTap = true
 		} else {
-			preventNext = lock || next
+			// A press that lets go of the lock, or of a tap that was waiting for a key, only turns it off.
+			noDoubleTap = lock
+			preventNext = lock || next || turnsOffAutoCapital
 			lock = false
 		}
-		lastTime = t
 	}
-	fun onKeyUp() {
-		val t = System.currentTimeMillis()
-		next = !lock && t - lastTime < nextThreshold && !preventNext
+
+	fun onKeyUp(time: Long) {
+		val tap = time - downTime < nextThreshold
+		next = !lock && tap && !preventNext
+		tapEndTime = if (tap && !noDoubleTap) time else null
 		preventNext = false
 		held = false
 	}
 
-	/**
-	 * Suppress setting the one-shot "next" state on the upcoming key up.
-	 *
-	 * Use this when a combo (e.g., Right Shift + Space) consumes the modifier
-	 * action, so the subsequent key up should not arm a one-shot (like Shift-next
-	 * capitalization).
-	 */
-	fun suppressNextOnKeyUpOnce() {
-		preventNext = true
+	/** A press and release at once, for the Shift key shown on the screen. */
+	fun tap(time: Long) {
+		onKeyDown(time)
+		onKeyUp(time)
 	}
 
-	fun activateForNext() {
-		next = true
+	/** Another key was used, so a press of this modifier does not make a double press with one before it. */
+	fun interrupt() {
+		tapEndTime = null
+		if (held) noDoubleTap = true
 	}
+
 	fun nextDidConsume() {
 		next = false
 		preventNext = true
@@ -91,12 +107,12 @@ class SimpleModifier {
 
 	private var held = false
 	private var lock = false
-	private var lastTime: Long = 0
+	private var downTime = 0L
 
 	fun reset() {
 		held = false
 		lock = false
-		lastTime = 0
+		downTime = 0
 	}
 
 	fun get() : Boolean {
@@ -109,16 +125,13 @@ class SimpleModifier {
 		return held
 	}
 
-	fun onKeyDown() {
+	fun onKeyDown(time: Long) {
 		held = true
-
 		lock = !lock
-		val t = System.currentTimeMillis()
-		lastTime = t
+		downTime = time
 	}
-	fun onKeyUp() {
-		val t = System.currentTimeMillis()
-		if(t - lastTime > lockThreshold) {
+	fun onKeyUp(time: Long) {
+		if (time - downTime > lockThreshold) {
 			lock = false
 		}
 		held = false
@@ -126,10 +139,8 @@ class SimpleModifier {
 }
 
 /**
- * A virtual modifier that can be used in the following ways:
- *  - hold to activate a modifier, release to deactivate.
- *  - press and immediately release to trigger a different keypress
- *  - trigger a "long press" event if it was held for long enough without any other keys being pressed.
+ * A key that does different things: a tap or a long press types or does something of its own (its short and long
+ * press keys), and holding it while pressing other keys makes it a modifier for them (its mod key).
  */
 class TripleModifier {
 	/**
@@ -139,44 +150,18 @@ class TripleModifier {
 	var shortPressKeyCode: Int = 0
 	var longPressKeyCode: Int = 0
 
-	/**
-	 * The maximum time of a double press needed to lock a modifier, in milliseconds.
-	 */
-	var lockThreshold = 250
-
-	/**
-	 * The minimum time of a long press needed to apply the modifier until it is released, in milliseconds.
-	 */
-	var nextThreshold = 350
-
 	private var held = false
-	private var lock = false
-	private var next = false
 	private var longPress = false
 	private var modMode = false
-	private var preventNext = false
-	private var lastTime: Long = 0
 	private var preventKeyUp = false
 
 	fun reset() {
 		held = false
-		lock = false
-		next = false
 		longPress = false
 		modMode = false
-		preventNext = false
-		lastTime = 0
 	}
 
 	fun get(): Boolean {
-		return lock || held || next
-	}
-
-	fun isLocked(): Boolean {
-		return lock
-	}
-
-	fun isHeld(): Boolean {
 		return held
 	}
 
@@ -198,35 +183,7 @@ class TripleModifier {
 
 	fun onKeyDown() {
 		held = true
-
-		val t = System.currentTimeMillis()
-		if (t - lastTime < lockThreshold) {
-			lock = !lock
-			preventNext = true
-		} else {
-			preventNext = lock || next
-			lock = false
-		}
-		lastTime = t
 		preventKeyUp = false
-	}
-
-	fun onKeyUp() {
-		val t = System.currentTimeMillis()
-		next = !lock && t - lastTime < nextThreshold && !preventNext
-		preventNext = false
-		held = false
-		longPress = false
-		modMode = false
-	}
-
-	fun activateForNext() {
-		next = true
-	}
-
-	fun nextDidConsume() {
-		next = false
-		preventNext = true
 	}
 
 	fun activateLongPress() {
@@ -239,11 +196,11 @@ class TripleModifier {
 	}
 
 	fun activateSkipKeyUp() {
-		preventKeyUp = true;
+		preventKeyUp = true
 	}
 
 	fun skipKeyUp() : Boolean{
-		return preventKeyUp;
+		return preventKeyUp
 	}
 }
 

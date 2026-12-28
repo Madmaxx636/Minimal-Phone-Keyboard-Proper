@@ -1,15 +1,7 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample backup rules file; uncomment and customize as necessary.
-   See https://developer.android.com/guide/topics/data/autobackup
-   for details.
-   Note: This file is ignored for devices older that API 31
-   See https://developer.android.com/about/versions/12/backup-restore
--->
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The rules for Android 11 and older, see data_extraction_rules.xml for newer ones. -->
 <full-backup-content>
-    <!-- Words learned from typing are private, so they are not backed up. -->
+    <!-- Words learned from typing and pinned clippings are private, so they are not backed up. -->
     <exclude domain="file" path="learned_words.txt"/>
-    <!--
-   <include domain="sharedpref" path="."/>
-   <exclude domain="sharedpref" path="device.xml"/>
--->
+    <exclude domain="sharedpref" path="clipboard_history.xml"/>
 </full-backup-content>
