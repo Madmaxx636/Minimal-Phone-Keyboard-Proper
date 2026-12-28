@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.SharedPreferences
 import android.os.Build
 import android.provider.Settings
 import android.os.VibrationEffect
@@ -11,6 +12,7 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import android.text.InputType
 import android.text.TextUtils
+import android.util.Log
 import android.view.InputDevice
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
@@ -30,13 +32,14 @@ import android.inputmethodservice.InputMethodService as AndroidInputMethodServic
 /**
  * MP01 keycode sent instead of KeyEvent.KEYCODE_EMOJI_PICKER.
  */
-const val MP01_KEYCODE_EMOJI_PICKER = 666;
+const val MP01_KEYCODE_EMOJI_PICKER = 666
 
 /**
  * MP01 keycode sent instead of KeyEvent.KEYCODE_DICTATE.
  */
-const val MP01_KEYCODE_DICTATE = 667;
+const val MP01_KEYCODE_DICTATE = 667
 
+private const val TAG = "InputMethodService"
 
 // Only for modifier keys we want to force when using sym+keys to navigate.
 val forceModifierPairs = listOf(
@@ -128,6 +131,11 @@ class InputMethodService : AndroidInputMethodService() {
 	private var symChorded = false
 	// The page of symbols that a tap of Sym left on for the next key: the one the map shows, or the first.
 	private var symPage = 0
+	// Set in number fields and calculators, where the letter keys type numbers, and null elsewhere.
+	private var numberMode: NumberMode? = null
+	private var typeNumbers = true
+	// Keys whose press was used up here, so that their release is too.
+	private val swallowedKeys = HashSet<Int>()
 	private var mainInputView: View? = null
 	private var inputViewStrip: View? = null
 	private var stripModifierRow: LinearLayout? = null
@@ -137,7 +145,8 @@ class InputMethodService : AndroidInputMethodService() {
 	private val sym = SimpleModifier()
 	private val dotCtrl = TripleModifier()
 	private val emojiMeta = TripleModifier()
-	private val caps = Modifier()
+	// Auto-capitalization is waiting to capitalize the next letter. Shift turns it off.
+	private var autoCaps = false
 
 	private val voiceInput = VoiceInput(this)
 	private val suggestionController = SuggestionController(
@@ -154,7 +163,7 @@ class InputMethodService : AndroidInputMethodService() {
 	private var lastSym = false
 	private var lastDotCtrl = false
 	private var lastEmojiMeta = false
-	private var lastCaps = false
+	private var lastAutoCaps = false
 
 	private var autoCapitalize = false
 	private var showToolbar = false
@@ -200,6 +209,9 @@ class InputMethodService : AndroidInputMethodService() {
 		)
 	))
 
+	// SharedPreferences only keeps a weak reference to its listeners, so this one is held here.
+	private val preferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> updateFromPreferences() }
+
 	private val unlockReceiver = object : BroadcastReceiver() {
 		override fun onReceive(context: Context?, intent: Intent?) {
 			if (intent?.action == Intent.ACTION_USER_UNLOCKED) {
@@ -214,9 +226,7 @@ class InputMethodService : AndroidInputMethodService() {
 		pickerManager = PickerManager(this, this)
 
 		val preferences = PreferenceManager.getDefaultSharedPreferences(context)
-		preferences.registerOnSharedPreferenceChangeListener { _, _ ->
-			updateFromPreferences()
-		}
+		preferences.registerOnSharedPreferenceChangeListener(preferenceListener)
 		updateFromPreferences()
 		val filter = IntentFilter(Intent.ACTION_USER_UNLOCKED)
 		registerReceiver(unlockReceiver, filter)
@@ -232,8 +242,11 @@ class InputMethodService : AndroidInputMethodService() {
 
 	override fun onDestroy() {
 		super.onDestroy()
+		PreferenceManager.getDefaultSharedPreferences(createDeviceProtectedStorageContext())
+			.unregisterOnSharedPreferenceChangeListener(preferenceListener)
 		suggestionController.onDestroy()
 		pickerManager?.hide()
+		pickerManager?.destroy()
 		unregisterReceiver(unlockReceiver)
 	}
 
@@ -298,10 +311,18 @@ class InputMethodService : AndroidInputMethodService() {
 
 		updateFromPreferences()
 		suggestionController.onStartInput(attribute)
+		setNumberMode(if (typeNumbers && attribute != null) NumberMode.forEditor(attribute.inputType, attribute.packageName) else null)
 
 		if(!sym.get()) {
 			updateAutoCapitalization()
 		}
+	}
+
+	private fun setNumberMode(mode: NumberMode?) {
+		if (mode == numberMode) return
+		numberMode = mode
+		if (mode != null) autoCaps = false
+		updateStatusIconIfNeeded(true)
 	}
 
 	/**
@@ -311,13 +332,14 @@ class InputMethodService : AndroidInputMethodService() {
 	override fun onFinishInput() {
 		super.onFinishInput()
 		suggestionController.onFinishInput()
+		setNumberMode(null)
 	}
 
 	override fun onFinishInputView(finishingInput: Boolean) {
 		super.onFinishInputView(finishingInput)
 		isInputViewActive = false
 		shift.reset()
-		caps.reset()
+		autoCaps = false
 		updateStatusIconIfNeeded()
 		hideSymMap()
 		pickerManager?.hide()
@@ -348,6 +370,11 @@ class InputMethodService : AndroidInputMethodService() {
 	}
 
 	override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+		// A double press is two presses of one modifier with no other key in between.
+		if (event.repeatCount == 0) {
+			if (event.keyCode != KeyEvent.KEYCODE_SHIFT_LEFT && event.keyCode != KeyEvent.KEYCODE_SHIFT_RIGHT) shift.interrupt()
+			if (event.keyCode != KeyEvent.KEYCODE_ALT_LEFT && event.keyCode != KeyEvent.KEYCODE_ALT_RIGHT) alt.interrupt()
+		}
 		// A tap of Sym while the map of the keyboard shows goes on to its next page, and Sym stays as it is. On the last
 		// page the tap is Sym's own again: it lets go of Sym, which takes the map away.
 		if (event.keyCode == KeyEvent.KEYCODE_SYM && event.repeatCount == 0 && !event.isLongPress) {
@@ -388,28 +415,18 @@ class InputMethodService : AndroidInputMethodService() {
 		if(!event.isLongPress && event.repeatCount == 0) {
 			when(event.keyCode) {
 				KeyEvent.KEYCODE_ALT_LEFT, KeyEvent.KEYCODE_ALT_RIGHT -> {
-					alt.onKeyDown()
+					alt.onKeyDown(event.eventTime)
 					updateStatusIconIfNeeded(true)
 				}
-				KeyEvent.KEYCODE_SHIFT_LEFT -> {
-					if (caps.get()) {
-						caps.reset()
-					} else {
-						shift.onKeyDown()
-					}
-					updateStatusIconIfNeeded(true)
-				}
-				KeyEvent.KEYCODE_SHIFT_RIGHT -> {
-					if (caps.get()) {
-						caps.reset()
-					} else {
-						shift.onKeyDown()
-					}
+				KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.KEYCODE_SHIFT_RIGHT -> {
+					// Shift also turns off an automatic capital, and that press still counts towards a double press.
+					shift.onKeyDown(event.eventTime, turnsOffAutoCapital = autoCaps)
+					autoCaps = false
 					updateStatusIconIfNeeded(true)
 				}
 				KeyEvent.KEYCODE_SYM -> {
 					symChorded = false
-					sym.onKeyDown()
+					sym.onKeyDown(event.eventTime)
 					onSymPossiblyChanged()
 					updateStatusIconIfNeeded(true)
 				}
@@ -438,6 +455,17 @@ class InputMethodService : AndroidInputMethodService() {
 			if (sym.isHeld() && !KeyEvent.isModifierKey(event.keyCode)) symChorded = true
 			// Held, Sym is the layer of the cursor and editing keys. After a tap it is the page of symbols.
 			return if (sym.isHeld()) onSymKey(event, true) else onSymbolKey(event, true)
+		}
+
+		// In a number field or a calculator the letter keys type their numbers and signs without Alt, and no letters.
+		val numbers = numberMode
+		if (numbers != null && numbers.decides(event.keyCode) && !event.isMetaPressed) {
+			if (event.repeatCount == 0) {
+				numbers.characterFor(event.keyCode)?.let { typeNumber(it) }
+				consumeModifierNext()
+			}
+			swallowedKeys.add(event.keyCode)
+			return true
 		}
 
 		// Apply multipress substitution
@@ -479,7 +507,7 @@ class InputMethodService : AndroidInputMethodService() {
 
 		// Print something if it is a simple printing key press
 		if((event.isPrintingKey || event.keyCode == KeyEvent.KEYCODE_SPACE || (event.keyCode == KeyEvent.KEYCODE_ENTER && shift.get()))) {
-			val isShifted = shift.get() || caps.get()
+			val isShifted = shift.get() || autoCaps
 			val str = if (alt.get() && multipress.overrideAltKeys) {
 				// temporary workaround with the latest software update.
 				AltKeyMappings.getAltKeyChar(event.keyCode, isShifted)?.toString()
@@ -543,7 +571,7 @@ class InputMethodService : AndroidInputMethodService() {
 		// Prioritizing ctrl/meta, so commenting this out:
 		// if(sym.get()) { return onSymKey(event, true) }
 		// Handle emojiMeta + key shortcuts.
-		if (emojiMeta.get() && onEmojiMetaShotcut(event)) {
+		if (emojiMeta.get() && onEmojiMetaShortcut(event)) {
 			emojiMeta.activateSkipKeyUp()
 			return true
 		}
@@ -562,7 +590,8 @@ class InputMethodService : AndroidInputMethodService() {
 	 * even when a hardware keyboard is connected.
 	 */
 	override fun onEvaluateInputViewShown(): Boolean {
-		return true || super.onEvaluateInputViewShown()
+		super.onEvaluateInputViewShown()
+		return true
 	}
 
 	override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
@@ -575,6 +604,7 @@ class InputMethodService : AndroidInputMethodService() {
 			altWasPageTurn = false
 			return true
 		}
+		if (swallowedKeys.remove(event.keyCode)) return true
 		if (isInputViewActive && pickerManager?.isShowing() == true) {
 			pickerManager!!.handleKeyEvent(event) // always eat
 			return true
@@ -587,19 +617,15 @@ class InputMethodService : AndroidInputMethodService() {
 		// Update modifier states
 		when(event.keyCode) {
 			KeyEvent.KEYCODE_ALT_LEFT, KeyEvent.KEYCODE_ALT_RIGHT -> {
-				alt.onKeyUp()
+				alt.onKeyUp(event.eventTime)
 				updateStatusIconIfNeeded(true)
 			}
-			KeyEvent.KEYCODE_SHIFT_LEFT -> {
-				shift.onKeyUp()
-				updateStatusIconIfNeeded(true)
-			}
-			KeyEvent.KEYCODE_SHIFT_RIGHT -> {
-				shift.onKeyUp()
+			KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.KEYCODE_SHIFT_RIGHT -> {
+				shift.onKeyUp(event.eventTime)
 				updateStatusIconIfNeeded(true)
 			}
 			KeyEvent.KEYCODE_SYM -> {
-				sym.onKeyUp()
+				sym.onKeyUp(event.eventTime)
 				// Sym was held for a key, even if only for a moment: that is not a tap.
 				if (symChorded) {
 					symChorded = false
@@ -640,12 +666,18 @@ class InputMethodService : AndroidInputMethodService() {
 	 */
 	private fun tripleModifierOnKeyUp(keyCode: Int, event: KeyEvent): Boolean {
 		if (keyCode == MP01_KEYCODE_DICTATE || keyCode == MP01_KEYCODE_EMOJI_PICKER) {
-			val modifier = if (event.keyCode == MP01_KEYCODE_EMOJI_PICKER) emojiMeta else dotCtrl;
+			val modifier = if (event.keyCode == MP01_KEYCODE_EMOJI_PICKER) emojiMeta else dotCtrl
 			val modKey = modifier.getModKey()
 			var kbdKey = modifier.getKey()
 			var metaState = event.metaState
-			modifier.reset();
+			modifier.reset()
 			updateStatusIconIfNeeded(true)
+			// In a number field or a calculator the Emoji key is the 0 of the number keys.
+			if (keyCode == MP01_KEYCODE_EMOJI_PICKER && numberMode != null && modKey == 0 && !modifier.skipKeyUp()) {
+				typeNumber('0')
+				consumeModifierNext()
+				return true
+			}
 			if (alt.get() && multipress.overrideAltKeys) {
 				// TODO: this may not even be correct.
 				kbdKey = modifier.getAltKey()
@@ -692,19 +724,11 @@ class InputMethodService : AndroidInputMethodService() {
 					val char = if (shift.get() && action.shiftedCharacter != null) action.shiftedCharacter else action.character
 					sendCharacter(char)
 				}
-				is ShiftPress -> {
-					shift.onKeyDown()
-					updateStatusIconIfNeeded(true)
-				}
 			}
 		} else if (!pressed) {
 			when (val action = mapping.action) {
 				is SendKey -> sendKey(action.keyCode, event, false)
 				is SendChar -> { /* No action on key up for characters */ }
-				is ShiftPress -> {
-					shift.onKeyUp()
-					updateStatusIconIfNeeded(true)
-				}
 			}
 		}
 		return true
@@ -737,7 +761,7 @@ class InputMethodService : AndroidInputMethodService() {
 	/**
 	 * Handle keyboard shortcuts where emojiMeta is held.
 	 */
-	private fun onEmojiMetaShotcut(event: KeyEvent): Boolean {
+	private fun onEmojiMetaShortcut(event: KeyEvent): Boolean {
 		// skip the extra simulateKeyTap logic with sendDownUpKeyEvents.
 		emojiMeta.activateSkipKeyUp()
 		currentInputConnection?.sendKeyEvent(makeKeyEvent(event, emojiMeta.modKeyCode, 0, KeyEvent.ACTION_UP, InputDevice.SOURCE_KEYBOARD))
@@ -816,6 +840,19 @@ class InputMethodService : AndroidInputMethodService() {
 	}
 
 	/**
+	 * Type a character in a number field or a calculator. A field takes it as text, in the order it was typed. A screen
+	 * without a field, as many calculators are, only understands key presses, which [sendKeyChar] sends for digits and
+	 * the system makes of the other characters.
+	 */
+	private fun typeNumber(character: Char) {
+		if (currentInputEditorInfo?.inputType == InputType.TYPE_NULL) {
+			sendKeyChar(character)
+		} else {
+			currentInputConnection?.commitText(character.toString(), 1)
+		}
+	}
+
+	/**
 	 * Send a key press or release.
 	 */
 	private fun sendKey(code: Int, original: KeyEvent, pressed: Boolean) {
@@ -830,7 +867,7 @@ class InputMethodService : AndroidInputMethodService() {
 	 */
 	private fun sendCharacter(str: String, strict: Boolean = false) {
 		var text = str
-		if (!strict && (shift.get() || caps.get())) {
+		if (!strict && (shift.get() || autoCaps)) {
 			text = text.uppercase(Locale.getDefault())
 		}
 		currentInputConnection?.commitText(text, 1)
@@ -894,9 +931,9 @@ class InputMethodService : AndroidInputMethodService() {
 		val altState = alt.get()
 		val symState = sym.get()
 		val ctrlState = dotCtrl.get()
-		val capsState = caps.get()
+		val autoCapsState = autoCaps
 		val metaState = emojiMeta.get()
-		if(force || symState != lastSym || altState != lastAlt || shiftState != lastShift || capsState != lastCaps || ctrlState != lastDotCtrl || metaState != lastEmojiMeta) {
+		if(force || symState != lastSym || altState != lastAlt || shiftState != lastShift || autoCapsState != lastAutoCaps || ctrlState != lastDotCtrl || metaState != lastEmojiMeta) {
 			if(sym.get()) {
 				if (shift.get()) {
 					showStatusIcon(R.drawable.symshift)
@@ -906,13 +943,16 @@ class InputMethodService : AndroidInputMethodService() {
 			} else if(emojiMeta.get()) {
 				showStatusIcon(R.drawable.meta)
 			} else if (dotCtrl.get()) {
-				showStatusIcon(if (dotCtrl.isLocked()) R.drawable.ctrllock else R.drawable.ctrl)
+				showStatusIcon(R.drawable.ctrl)
 			} else if(alt.get()) {
 				showStatusIcon(if (alt.isLocked()) R.drawable.altlock else R.drawable.alt)
 			} else if(shift.get()) {
 				showStatusIcon(if(shift.isLocked()) R.drawable.shiftlock else R.drawable.shift)
-			} else if(caps.get()) {
-				showStatusIcon(if(caps.isLocked()) R.drawable.capslock else R.drawable.caps)
+			} else if(autoCaps) {
+				showStatusIcon(R.drawable.caps)
+			} else if(numberMode != null) {
+				// Numbers are typed as if Alt were locked.
+				showStatusIcon(R.drawable.altlock)
 			} else {
 				hideStatusIcon()
 			}
@@ -922,7 +962,7 @@ class InputMethodService : AndroidInputMethodService() {
 		lastAlt = altState
 		lastSym = symState
 		lastDotCtrl = ctrlState
-		lastCaps = capsState
+		lastAutoCaps = autoCapsState
 		lastEmojiMeta = metaState
 	}
 
@@ -942,10 +982,11 @@ class InputMethodService : AndroidInputMethodService() {
 
 		if (sym.get()) addIcon(R.drawable.sym, "Sym")
 		if (emojiMeta.get()) addIcon(R.drawable.meta, "Meta")
-		if (dotCtrl.get()) addIcon(if (dotCtrl.isLocked()) R.drawable.ctrllock else R.drawable.ctrl, "Ctrl")
+		if (dotCtrl.get()) addIcon(R.drawable.ctrl, "Ctrl")
 		if (alt.get()) addIcon(if (alt.isLocked()) R.drawable.altlock else R.drawable.alt, "Alt")
 		if (shift.get()) addIcon(if (shift.isLocked()) R.drawable.shiftlock else R.drawable.shift, "Shift")
-		if (caps.get()) addIcon(if (caps.isLocked()) R.drawable.capslock else R.drawable.caps, "Caps")
+		if (autoCaps) addIcon(R.drawable.caps, "Caps")
+		if (numberMode != null) addIcon(R.drawable.altlock, "Numbers")
 	}
 
 	/**
@@ -960,7 +1001,7 @@ class InputMethodService : AndroidInputMethodService() {
 		}
 
 		if(currentInputConnection.getCursorCapsMode(TextUtils.CAP_MODE_SENTENCES) > 0 && canUseSuggestions(currentInputEditorInfo)) {
-			caps.activateForNext()
+			autoCaps = true
 			updateStatusIconIfNeeded()
 		}
 	}
@@ -971,9 +1012,7 @@ class InputMethodService : AndroidInputMethodService() {
 	private fun consumeModifierNext() {
 		shift.nextDidConsume()
 		alt.nextDidConsume()
-		caps.nextDidConsume()
-		dotCtrl.nextDidConsume()
-		emojiMeta.nextDidConsume()
+		autoCaps = false
 		updateStatusIconIfNeeded()
 	}
 
@@ -985,7 +1024,7 @@ class InputMethodService : AndroidInputMethodService() {
 		if(shift.get()) {
 			metaState = metaState or KeyEvent.META_SHIFT_ON
 		}
-		if(caps.get()) {
+		if(autoCaps) {
 			metaState = metaState or KeyEvent.META_CAPS_LOCK_ON
 		}
 		if(alt.get()) {
@@ -1073,7 +1112,7 @@ class InputMethodService : AndroidInputMethodService() {
 
 		autoCapitalize = preferences.getBoolean("AutoCapitalize", true)
 
-		val lockThreshold = preferences.getInt("ModifierLockThreshold", 250)
+		val lockThreshold = preferences.getInt("ModifierLockThreshold", 300)
 		shift.lockThreshold = lockThreshold
 		alt.lockThreshold = lockThreshold
 		sym.lockThreshold = lockThreshold
@@ -1081,6 +1120,9 @@ class InputMethodService : AndroidInputMethodService() {
 		val nextThreshold = preferences.getInt("ModifierNextThreshold", 350)
 		shift.nextThreshold = nextThreshold
 		alt.nextThreshold = nextThreshold
+
+		typeNumbers = preferences.getBoolean("pref_auto_numbers", true)
+		if (!typeNumbers) setNumberMode(null)
 
 		symMapEnabled = preferences.getBoolean("pref_sym_map", true)
 		if (!symMapEnabled) hideSymMap()
@@ -1138,19 +1180,9 @@ class InputMethodService : AndroidInputMethodService() {
 		try {
 			startActivity(intent)
 		} catch (e: Exception) {
-			// Handle cases where the app isn't found or another error occurs
-			e.printStackTrace()
+			// The app isn't there, or can't be opened.
+			Log.w(TAG, "Could not open $action $category", e)
 		}
-	}
-
-	fun clearModifiers() {
-		shift.reset()
-		alt.reset()
-		sym.reset()
-		dotCtrl.reset()
-		emojiMeta.reset()
-		caps.reset()
-		updateStatusIconIfNeeded(true)
 	}
 
 	/**

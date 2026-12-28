@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.96 - Unreleased
+
+### Added
+- In number, phone and date fields, and in calculator apps, the keys now type their numbers without `Alt`, and no letters: `W E R`, `S D F` and `Z X C` are 1 to 9, the Emoji/0 key is 0, and `N` types `/` in a calculator or a date. An Alt-lock icon shows while it is on. It can be turned off under `General` in the settings (`Numbers in number fields and calculators`).
+
+### Fixed
+- Double-pressing `Shift` for caps lock did not work at the start of a sentence or in an empty field, where the first press only turned off the automatic capital. It also now unlocks with one press there.
+- Double-pressing `Shift` or `Alt` is more forgiving: the time allowed is now measured from letting go of the first press to pressing again (it was measured from press to press), and it is timed by the key presses themselves, so a busy phone no longer turns a double press into two single ones. A key typed between the two presses now cancels it. The default `Modifier lock threshold` is 300 ms.
+- Settings changes could stop reaching the keyboard until the next text field.
+- After `Reset to defaults`, the spell checker test, import, clear and reset entries stopped working until the settings screen was reopened.
+- Pinned clipboard items are no longer included in cloud backups.
+
+### Changed
+- Removed an unused permission (`POST_NOTIFICATIONS`), unused icons and other dead code.
+
 ## 0.95 - 2026-10-02
 
 ### Changed

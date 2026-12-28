@@ -1,6 +1,7 @@
 package io.github.rickybrent.minimal_symlayer_keyboard
 
 import android.content.Context
+import android.os.SystemClock
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.Gravity
@@ -10,7 +11,6 @@ import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageButton
-import android.widget.PopupWindow
 import android.widget.TextView
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -18,7 +18,6 @@ import androidx.recyclerview.widget.RecyclerView
 
 class PickerManager(private val context: Context, private val service: InputMethodService) {
 
-    private var popupWindow: PopupWindow? = null
     private var emojiAdapter: EmojiAdapter? = null
     private var symbolAdapter: SymbolAdapter? = null
     private var clipboardAdapter: ClipboardHistoryAdapter? = null
@@ -201,8 +200,7 @@ class PickerManager(private val context: Context, private val service: InputMeth
                     if (service.shift.get()) {
                         service.shift.reset()
                     } else {
-                        service.shift.onKeyDown()
-                        service.shift.onKeyUp()
+                        service.shift.tap(SystemClock.uptimeMillis())
                     }
                     service.updateModStateIcon()
                 } else if (keyCode == KeyEvent.KEYCODE_SPACE || keyCode == KeyEvent.KEYCODE_DEL) {
@@ -352,7 +350,6 @@ class PickerManager(private val context: Context, private val service: InputMeth
                 }
                 recyclerView.layoutManager = layoutManager
                 recyclerView.adapter = adapter
-                popupWindow?.contentView?.requestFocus()
             }
             ViewType.CLIPBOARD -> {
                 clipboardButton.visibility = View.GONE
@@ -373,6 +370,11 @@ class PickerManager(private val context: Context, private val service: InputMeth
                 searchBar.addTextChangedListener(activeTextWatcher)
             }
         }
+    }
+
+    /** Let go of what outlives the views, when the keyboard is going away. */
+    fun destroy() {
+        clipboardAdapter?.stopListening()
     }
 
     /** @return true if a picker is showing (and so takes the key presses). The map of additional characters is not one. */

@@ -15,6 +15,13 @@
 			android:summary="Type two spaces in a row to get a period and a space. The second space has to come within the Multipress threshold under Timing (750 ms by default), otherwise you just get two spaces."
 			app:widgetLayout="@layout/settings_widget_switch"
 			/>
+		<SwitchPreference
+			android:key="pref_auto_numbers"
+			android:defaultValue="true"
+			android:title="Numbers in number fields and calculators"
+			android:summary="In number, phone and date fields and in calculator apps, the keys type their numbers without Alt, and no letters: W E R, S D F and Z X C are 1 to 9, and the Emoji key is 0. N types / in a calculator or a date."
+			app:widgetLayout="@layout/settings_widget_switch"
+			/>
 	</PreferenceCategory>
 	<PreferenceCategory android:title="Auto-correct">
 		<ListPreference
@@ -248,9 +255,9 @@
 			/>
 		<SeekBarPreference
 			android:key="ModifierLockThreshold"
-			android:defaultValue="250"
+			android:defaultValue="300"
 			android:title="Modifier lock threshold (ms)"
-			android:summary="How close together two taps on Shift or Alt must be to lock it. Tap it twice within this time and it stays on until you press it again, like caps lock. For the Sym key it is the boundary between a tap and a hold: a press shorter than this latches Sym on until you press it again, and holding it longer makes it work only while it is held down. Lower means a faster double tap is needed. Higher is easier to lock but a second tap made just after the first can lock it by accident. Default 250."
+			android:summary="How soon after letting go of Shift or Alt you must press it again for a double press to lock it. It then stays on until you press it once more, like caps lock. Another key pressed in between starts over. For the Sym key it is the boundary between a tap and a hold: a press shorter than this opens the map and applies Sym to the next key only. Lower means a faster double press is needed. Higher is easier to lock, but two separate taps can lock it by accident. Default 300."
 			android:min="50"
 			android:max="1000"
 			app:showSeekBarValue="true"

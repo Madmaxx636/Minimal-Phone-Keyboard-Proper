@@ -77,19 +77,6 @@
 		<item>none</item>
 	</string-array>
 
-	<string-array name="shiftright_tap_entries">
-		<item>Shift</item>
-	</string-array>
-	<string-array name="shiftright_tap_values">
-		<item>shift</item>
-	</string-array>
-	<string-array name="shiftright_hold_entries">
-		<item>Shift + [Key]</item>
-	</string-array>
-	<string-array name="shiftright_hold_values">
-		<item>shift</item>
-	</string-array>
-
 	<string-array name="skin_tone_entries">
 		<item>Default (no skin tone)</item>
 		<item>Light</item>

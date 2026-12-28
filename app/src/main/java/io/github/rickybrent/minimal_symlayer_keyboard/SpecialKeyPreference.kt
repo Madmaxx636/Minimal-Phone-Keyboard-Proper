@@ -2,7 +2,6 @@ package io.github.rickybrent.minimal_symlayer_keyboard
 
 import android.content.Context
 import android.content.SharedPreferences
-import android.os.Build
 import android.util.AttributeSet
 import android.view.View
 import android.widget.AdapterView
@@ -10,6 +9,7 @@ import android.widget.ArrayAdapter
 import android.widget.ImageView
 import android.widget.Spinner
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import androidx.preference.Preference
 import androidx.preference.PreferenceViewHolder
 
@@ -64,12 +64,10 @@ class SpecialKeyPreference(context: Context, attrs: AttributeSet?) : Preference(
         spinner.adapter = adapter
 
         // Set the bordered background for the dropdown
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN) {
-            spinner.setPopupBackgroundDrawable(ContextCompat.getDrawable(context, R.drawable.widget_eink_spinner_dropdown_border))
-        }
+        spinner.setPopupBackgroundDrawable(ContextCompat.getDrawable(context, R.drawable.widget_eink_spinner_dropdown_border))
 
         val values = context.resources.getStringArray(valuesResId)
-        val currentValue = prefs?.getString(prefKey, values.firstOrNull())
+        val currentValue = prefs.getString(prefKey, values.firstOrNull())
         val currentIndex = values.indexOf(currentValue)
         if (currentIndex != -1) {
             spinner.setSelection(currentIndex)
@@ -77,7 +75,7 @@ class SpecialKeyPreference(context: Context, attrs: AttributeSet?) : Preference(
 
         spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                prefs?.edit()?.putString(prefKey, values[position])?.apply()
+                prefs.edit { putString(prefKey, values[position]) }
             }
 
             override fun onNothingSelected(parent: AdapterView<*>?) {}

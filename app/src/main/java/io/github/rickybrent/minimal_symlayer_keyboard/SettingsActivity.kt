@@ -1,10 +1,8 @@
 package io.github.rickybrent.minimal_symlayer_keyboard
 
 import android.content.Context
-import android.content.DialogInterface
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.text.Editable
@@ -157,6 +155,11 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
 		override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
 			preferenceManager.preferenceDataStore = DeviceProtectedPreferenceDataStore(requireContext())
 			setPreferencesFromResource(R.xml.preferences, rootKey)
+			setUpClickListeners(rootKey)
+		}
+
+		/** Give the preferences that do something when tapped their listeners. Needed again after the screen is rebuilt. */
+		private fun setUpClickListeners(rootKey: String?) {
 			val context = activity
 			if (context != null) {
 				findPreference<Preference>("pref_test_spellcheck")?.setOnPreferenceClickListener {
@@ -183,7 +186,7 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
 							preferenceManager.preferenceDataStore?.putLong("pref_learned_words_reset", System.currentTimeMillis())
 							Toast.makeText(context, "Learned words cleared", Toast.LENGTH_SHORT).show()
 						}
-						.setNegativeButton(android.R.string.no, null)
+						.setNegativeButton(android.R.string.cancel, null)
 						.show()
 					true
 				}
@@ -192,7 +195,7 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
 						.setTitle("Reset settings")
 						.setMessage("Do you really want to reset all the settings to their default value?")
 						.setIcon(android.R.drawable.ic_dialog_alert)
-						.setPositiveButton(android.R.string.yes, DialogInterface.OnClickListener { dialog, which ->
+						.setPositiveButton(android.R.string.ok) { _, _ ->
 							val sharedPreferences =
 								context.createDeviceProtectedStorageContext().getSharedPreferences(
 									"${context.packageName}_preferences",
@@ -200,8 +203,9 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
 								)
 							sharedPreferences.edit { clear() }
 							setPreferencesFromResource(R.xml.preferences, rootKey)
-						})
-						.setNegativeButton(android.R.string.no, null)
+							setUpClickListeners(rootKey)
+						}
+						.setNegativeButton(android.R.string.cancel, null)
 						.show()
 					true
 				}
@@ -512,12 +516,7 @@ private const val MAX_IMPORT_CHARS = 8_000_000
 
 class DeviceProtectedPreferenceDataStore(context: Context) : PreferenceDataStore() {
 	private val sharedPreferences by lazy {
-		val storageContext = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-			context.createDeviceProtectedStorageContext()
-		} else {
-			context
-		}
-		storageContext.getSharedPreferences(
+		context.createDeviceProtectedStorageContext().getSharedPreferences(
 			"${context.packageName}_preferences",
 			Context.MODE_PRIVATE
 		)

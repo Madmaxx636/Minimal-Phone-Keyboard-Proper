@@ -2,4 +2,7 @@
     <string name="app_name">Minimal Keyboard Proper</string>
     <string name="ime_label">Minimal Keyboard Proper</string>
     <string name="ime_settings">Minimal Keyboard Proper Settings</string>
+    <string name="pin_clipping">Pin</string>
+    <string name="unpin_clipping">Unpin</string>
+    <string name="remove_clipping">Remove</string>
 </resources>
