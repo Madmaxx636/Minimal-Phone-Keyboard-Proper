@@ -225,7 +225,18 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
 						.show()
 					true
 				}
+				Updates.addSettings(this)
 			}
+		}
+
+		override fun onResume() {
+			super.onResume()
+			Updates.onSettingsResumed(this)
+		}
+
+		override fun onPause() {
+			Updates.onSettingsPaused(this)
+			super.onPause()
 		}
 
 		/**

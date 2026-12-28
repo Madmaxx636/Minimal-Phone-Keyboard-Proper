@@ -1,8 +1,9 @@
 # Changelog
 
-## 0.96 - Unreleased
+## 0.96 - 2026-12-28
 
 ### Added
+- Each download now also comes in a version that updates itself (`...-AutoUpdate.apk`). It looks on GitHub once a day and installs a new version while the screen is off. Open its settings once and tap `Allow installing updates` under `Updates`; you can switch automatic updates off there. It is the only version with the internet permission, which it uses for updates and nothing else. The other downloads still cannot go online.
 - In number, phone and date fields, and in calculator apps, the keys now type their numbers without `Alt`, and no letters: `W E R`, `S D F` and `Z X C` are 1 to 9, the Emoji/0 key is 0, and `N` types `/` in a calculator or a date. An Alt-lock icon shows while it is on. It can be turned off under `General` in the settings (`Numbers in number fields and calculators`).
 
 ### Fixed

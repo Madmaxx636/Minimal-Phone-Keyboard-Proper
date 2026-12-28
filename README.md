@@ -9,7 +9,7 @@ The project is a fork of the excellent [TitanPocketKeyboard by oin](https://gith
 
 This version adds a toolbar with word suggestions that learn how you write, stronger auto-correct, grammar fixes, auto-space, text shortcuts, an emoji picker, a clipboard history, voice typing, and a map of symbols, in the style of a BlackBerry keyboard, that opens when you tap `Sym`, and it has special handling for the MP01's unique keys and e-ink display.
 
-**Download:** the [latest release](https://github.com/Madmaxx636/Minimal-Phone-Keyboard-Proper/releases/latest) has two APKs (see [Installation](#installation)), and the [website](https://madmaxx636.github.io/Minimal-Phone-Keyboard-Proper/) has the checksums.
+**Download:** the [latest release](https://github.com/Madmaxx636/Minimal-Phone-Keyboard-Proper/releases/latest) has four APKs, two language sets that each come with or without automatic updates (see [Installation](#installation)), and the [website](https://madmaxx636.github.io/Minimal-Phone-Keyboard-Proper/) has the checksums.
 
 
 ## Key Features of this Fork
@@ -65,6 +65,18 @@ There are two versions, from the same source, with the same settings and everyth
 * **Minimal Keyboard Proper**: accented characters for English (none needed), Spanish and French.
 * **Minimal Keyboard Proper, All languages**: everything the original project had, the accent templates for German, Portuguese, Hungarian, Polish, Scandinavian languages, Romanian, Lithuanian and more, a Cyrillic layer and Korean input.
 
+Each comes two ways:
+
+| | Updated by you | Updates itself |
+|---|---|---|
+| English, Spanish, French | `Minimal-Keyboard-Proper.apk` | `Minimal-Keyboard-Proper-AutoUpdate.apk` |
+| All languages | `Minimal-Keyboard-Proper-All-Languages.apk` | `Minimal-Keyboard-Proper-All-Languages-AutoUpdate.apk` |
+
+* **Updated by you** never goes online: it has no internet permission. To update, download the newer APK and install it over the old one.
+* **Updates itself** asks GitHub once a day whether there is a newer version, downloads it, checks it and installs it while the screen is off. It has the internet permission for this and uses it for nothing else, so nothing you type is sent. After installing it, open its settings and tap `Allow installing updates` under `Updates`, once. Automatic updates can be switched off there too. Android may still ask you to confirm an update, and then a notification says so.
+
+All four are the same keyboard. You can change from one to another by installing it over the one you have, and your settings and learned words stay.
+
 1. Download the APK of the version you want from the [latest release](https://github.com/Madmaxx636/Minimal-Phone-Keyboard-Proper/releases/latest). The site at [madmaxx636.github.io/Minimal-Phone-Keyboard-Proper](https://madmaxx636.github.io/Minimal-Phone-Keyboard-Proper/) has the checksums.
 2. Install the APK on your Minimal Phone MP01. To change version later, install the other APK over it.
 3. Go to `Settings` > `System` > `Languages & input` > `Virtual keyboard` > `Manage keyboards` and enable `Minimal Keyboard Proper` (or `Minimal Keyboard Proper (All languages)`).
@@ -78,6 +90,7 @@ The source of the limited version is the `main` branch, and of this all language
 
 Every setting has a description in the settings screen. The groups are:
 
+* **Updates** (only in the versions that update themselves): automatic updates, allowing the install, and checking now.
 * **General**: auto-capitalize, and a period with double-space.
 * **Auto-correct**: how readily typos are fixed (Off, Low, Medium, High), and a button that tests the spell checker.
 * **Grammar and punctuation**: Off, Basic or Full.
@@ -306,6 +319,8 @@ Toggling voice input will switch to a voice-input IME if one is installed and en
 
 Feel free to adjust the layout to your needs by modifying the code and building your own version. If you think your changes could be useful to others, please consider contributing them back to this project, the original project, or by making a public fork.
 
+`./gradlew assembleManualRelease` builds the keyboard without the updater, and `assembleAutoRelease` the one that updates itself. `tools/release.sh <folder>` builds every file of a release from the `main` and `all-languages` branches, including the `update.json` that installed copies read to find new versions. A version you build yourself is signed with your own key, so it cannot update the published one or be updated by it.
+
 
 ## Credits
 
@@ -341,6 +356,7 @@ Modified in September 2026 from Minimal SymLayer Keyboard. The changes are:
 * Clipboard history: records from when the keyboard starts, a clear button, a size limit, expiry, skipping sensitive items, and a fix for removing pinned items.
 * This All languages version keeps the original's accents for all its languages, the Cyrillic layer and Korean input (the `main` branch is limited to Spanish and French). The switches for the alt key map override and the right handed navigation cluster were removed. Support for other keyboards than the MP01 was removed. The timing settings now say in detail what each one does.
 * Numbers typed without `Alt` in number fields and calculators.
+* A second build of each version that updates itself from the GitHub releases.
 * Tests for the new code.
 
 The original project's own history and authors are on its GitHub page, linked under [Credits](#credits).

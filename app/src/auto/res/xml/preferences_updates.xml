@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto">
+	<!-- Added to the top of the settings screen of the auto-updating version. -->
+	<PreferenceCategory
+		android:title="Updates"
+		android:order="-1">
+		<SwitchPreference
+			android:key="pref_auto_update"
+			android:defaultValue="true"
+			android:title="Update automatically"
+			android:summary="Looks on GitHub once a day and installs a new version while the screen is off. This version goes online for nothing else, and nothing you type is sent."
+			app:widgetLayout="@layout/settings_widget_switch"
+			/>
+		<Preference
+			android:key="update_allow"
+			android:title="Allow installing updates"
+			/>
+		<Preference
+			android:key="update_check"
+			android:title="Check for updates now"
+			/>
+	</PreferenceCategory>
+</PreferenceScreen>

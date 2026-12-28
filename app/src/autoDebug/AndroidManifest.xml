@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Debug builds may use a local server that is not https, to try the updater (see -PreleasesUrl). -->
+    <application android:usesCleartextTraffic="true" />
+
+</manifest>
